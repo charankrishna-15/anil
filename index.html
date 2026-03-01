@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory Price Markdown Optimizer | RetailIQ</title>
+  <meta name="description" content="AI-powered inventory price markdown optimizer — estimate elasticity, schedule markdowns, simulate revenue, and monitor clearance efficiency." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <rect width="28" height="28" rx="8" fill="url(#lg1)"/>
+          <path d="M7 20L13 10L17 16L20 12L22 20" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs><linearGradient id="lg1" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse"><stop stop-color="#6366f1"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+        </svg>
+      </div>
+      <span class="logo-text">RetailIQ</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">CORE MODULES</div>
+      <button class="nav-item active" data-module="dashboard" id="nav-dashboard">
+        <span class="nav-icon">⬡</span><span>Dashboard</span>
+      </button>
+      <button class="nav-item" data-module="pricing-db" id="nav-pricing-db">
+        <span class="nav-icon">🗄</span><span>Pricing Database</span>
+      </button>
+      <button class="nav-item" data-module="elasticity" id="nav-elasticity">
+        <span class="nav-icon">📈</span><span>Elasticity Estimator</span>
+      </button>
+      <button class="nav-item" data-module="optimizer" id="nav-optimizer">
+        <span class="nav-icon">⚙</span><span>Markdown Optimizer</span>
+      </button>
+      <div class="nav-section-label" style="margin-top:18px">ANALYSIS</div>
+      <button class="nav-item" data-module="simulation" id="nav-simulation">
+        <span class="nav-icon">🔬</span><span>Simulation Tool</span>
+      </button>
+      <button class="nav-item" data-module="reporting" id="nav-reporting">
+        <span class="nav-icon">📊</span><span>Reporting</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="status-dot"></div>
+      <span>Live Data Feed</span>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content" id="main-content">
+
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title" id="page-title">Dashboard</h1>
+        <span class="page-subtitle" id="page-subtitle">Inventory Clearance Overview</span>
+      </div>
+      <div class="topbar-right">
+        <div class="date-badge">
+          <span id="current-date"></span>
+        </div>
+        <button class="refresh-btn" onclick="refreshData()" title="Refresh Data">↻</button>
+        <div class="avatar">RI</div>
+      </div>
+    </header>
+
+    <!-- ===== DASHBOARD MODULE ===== -->
+    <section class="module active" id="module-dashboard">
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--accent:#6366f1">
+          <div class="kpi-label">Total SKUs Tracked</div>
+          <div class="kpi-value" id="kpi-skus">248</div>
+          <div class="kpi-trend up">↑ 12 new this week</div>
+        </div>
+        <div class="kpi-card" style="--accent:#10b981">
+          <div class="kpi-label">Avg. Clearance Rate</div>
+          <div class="kpi-value" id="kpi-clearance">73.4%</div>
+          <div class="kpi-trend up">↑ 5.2% vs last period</div>
+        </div>
+        <div class="kpi-card" style="--accent:#f59e0b">
+          <div class="kpi-label">Revenue Recovered</div>
+          <div class="kpi-value" id="kpi-revenue">₹18.7L</div>
+          <div class="kpi-trend up">↑ ₹2.3L this month</div>
+        </div>
+        <div class="kpi-card" style="--accent:#ef4444">
+          <div class="kpi-label">At-Risk Inventory</div>
+          <div class="kpi-value" id="kpi-risk">34 SKUs</div>
+          <div class="kpi-trend down">↓ Need action ≤7 days</div>
+        </div>
+      </div>
+
+      <div class="charts-row">
+        <div class="chart-card wide">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Markdown Schedule — Next 8 Weeks</div>
+              <div class="chart-subtitle">Planned markdown depth by category</div>
+            </div>
+            <select class="chart-select" onchange="updateDashboardChart(this.value)">
+              <option value="all">All Categories</option>
+              <option value="apparel">Apparel</option>
+              <option value="electronics">Electronics</option>
+              <option value="home">Home & Living</option>
+            </select>
+          </div>
+          <canvas id="markdownScheduleChart" height="160"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Clearance by Category</div>
+              <div class="chart-subtitle">% inventory cleared</div>
+            </div>
+          </div>
+          <canvas id="clearanceDonutChart" height="190"></canvas>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <span class="chart-title">🔴 Urgent Markdown Actions</span>
+          <span class="badge-pill">34 items require attention</span>
+        </div>
+        <table class="data-table" id="urgent-table">
+          <thead>
+            <tr>
+              <th>SKU</th><th>Product</th><th>Category</th>
+              <th>Days Left</th><th>Current Price</th>
+              <th>Recommended Markdown</th><th>Elasticity</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="urgent-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== PRICING DB MODULE ===== -->
+    <section class="module" id="module-pricing-db">
+      <div class="db-controls">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="db-search" placeholder="Search SKU, product name, category…" oninput="filterDB()" />
+        </div>
+        <div class="filter-group">
+          <select id="db-category" onchange="filterDB()">
+            <option value="">All Categories</option>
+            <option>Apparel</option><option>Electronics</option>
+            <option>Home & Living</option><option>Sports</option><option>Beauty</option>
+          </select>
+          <select id="db-status" onchange="filterDB()">
+            <option value="">All Status</option>
+            <option>Active</option><option>Marked Down</option><option>Cleared</option>
+          </select>
+        </div>
+        <button class="btn-primary" onclick="addSKUModal()">+ Add SKU</button>
+      </div>
+
+      <div class="charts-row" style="margin-bottom:16px">
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:12px">Price History — Selected SKU</div>
+          <canvas id="priceHistoryChart" height="170"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:12px">Sales Volume History</div>
+          <canvas id="salesHistoryChart" height="170"></canvas>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <span class="chart-title">📦 Pricing Database — <span id="db-count">0</span> records</span>
+          <button class="btn-ghost" onclick="exportCSV()">⬇ Export CSV</button>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>SKU</th><th>Product Name</th><th>Category</th>
+              <th>Original Price</th><th>Current Price</th><th>Discount %</th>
+              <th>Stock Qty</th><th>Sold Qty</th><th>Expiry Days</th><th>Status</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="db-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== ELASTICITY MODULE ===== -->
+    <section class="module" id="module-elasticity">
+      <div class="charts-row">
+        <div class="chart-card wide">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Price Elasticity by SKU</div>
+              <div class="chart-subtitle">Demand response to price changes (regression model output)</div>
+            </div>
+            <select class="chart-select" onchange="updateElasticityView(this.value)">
+              <option value="bar">Bar Chart</option>
+              <option value="scatter">Scatter Plot</option>
+            </select>
+          </div>
+          <canvas id="elasticityChart" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:8px">Demand Response Model</div>
+          <div class="chart-subtitle" style="margin-bottom:12px">Price vs. Units Sold</div>
+          <canvas id="demandCurveChart" height="190"></canvas>
+        </div>
+      </div>
+
+      <div class="estimator-panel">
+        <div class="estimator-form-card">
+          <div class="chart-title" style="margin-bottom:16px">🧮 Run Elasticity Estimation</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Select SKU</label>
+              <select id="est-sku" onchange="updateEstimatorPreview()">
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Model Type</label>
+              <select id="est-model">
+                <option>Log-Linear Regression</option>
+                <option>OLS Regression</option>
+                <option>Price-Response Curve</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Lookback Window (days)</label>
+              <input type="number" id="est-window" value="90" min="30" max="365" />
+            </div>
+            <div class="form-group">
+              <label>Confidence Level</label>
+              <select id="est-confidence">
+                <option>95%</option><option>90%</option><option>99%</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn-primary" style="width:100%;margin-top:8px" onclick="runElasticityEstimation()">
+            ▶ Run Estimation
+          </button>
+        </div>
+
+        <div class="estimator-results-card" id="elasticity-results">
+          <div class="chart-title" style="margin-bottom:14px">📐 Estimation Results</div>
+          <div class="result-grid" id="elasticity-result-grid">
+            <div class="result-item">
+              <div class="result-label">Price Elasticity (ε)</div>
+              <div class="result-value" id="res-elasticity">—</div>
+            </div>
+            <div class="result-item">
+              <div class="result-label">R² Score</div>
+              <div class="result-value" id="res-r2">—</div>
+            </div>
+            <div class="result-item">
+              <div class="result-label">Demand Intercept</div>
+              <div class="result-value" id="res-intercept">—</div>
+            </div>
+            <div class="result-item">
+              <div class="result-label">Sensitivity Class</div>
+              <div class="result-value" id="res-class">—</div>
+            </div>
+          </div>
+          <div class="interpretation-box" id="interpretation-box">
+            Run estimation to see results…
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== OPTIMIZER MODULE ===== -->
+    <section class="module" id="module-optimizer">
+      <div class="optimizer-layout">
+        <div class="optimizer-config-panel">
+          <div class="chart-title" style="margin-bottom:16px">⚙ Markdown Schedule Optimizer</div>
+          <div class="form-group">
+            <label>Select SKU / Batch</label>
+            <select id="opt-sku">
+              <option value="all">All At-Risk SKUs</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Optimization Objective</label>
+            <select id="opt-objective">
+              <option>Maximize Revenue</option>
+              <option>Maximize Units Cleared</option>
+              <option>Balance Margin & Clearance</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Max Markdown Depth (%)</label>
+            <input type="range" id="opt-max-markdown" min="10" max="80" value="50" oninput="document.getElementById('opt-md-val').textContent=this.value+'%'" />
+            <span id="opt-md-val">50%</span>
+          </div>
+          <div class="form-group">
+            <label>Markdown Steps</label>
+            <select id="opt-steps">
+              <option value="3">3 steps</option>
+              <option value="4" selected>4 steps</option>
+              <option value="5">5 steps</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Planning Horizon (weeks)</label>
+            <input type="number" id="opt-horizon" value="8" min="2" max="16" />
+          </div>
+          <div class="form-group">
+            <label>Min Margin Floor (%)</label>
+            <input type="number" id="opt-margin" value="15" min="0" max="60" />
+          </div>
+          <button class="btn-primary" style="width:100%;margin-top:12px" onclick="runOptimizer()">
+            🚀 Run Dynamic Programming Optimizer
+          </button>
+        </div>
+
+        <div class="optimizer-output-panel">
+          <div id="optimizer-placeholder" class="placeholder-state">
+            <div class="placeholder-icon">⚙</div>
+            <div>Configure parameters and run the optimizer to see the markdown schedule</div>
+          </div>
+          <div id="optimizer-results" style="display:none">
+            <div class="chart-title" style="margin-bottom:14px">📅 Optimal Markdown Schedule</div>
+            <canvas id="markdownPlanChart" height="180"></canvas>
+            <div class="schedule-table-wrap">
+              <table class="data-table" style="margin-top:14px">
+                <thead>
+                  <tr><th>Week</th><th>Phase</th><th>Markdown %</th><th>Price</th><th>Expected Units</th><th>Expected Revenue</th><th>Cumulative Cleared</th></tr>
+                </thead>
+                <tbody id="schedule-tbody"></tbody>
+              </table>
+            </div>
+            <div class="dp-summary" id="dp-summary"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SIMULATION MODULE ===== -->
+    <section class="module" id="module-simulation">
+      <div class="simulation-layout">
+        <div class="sim-controls-panel">
+          <div class="chart-title" style="margin-bottom:16px">🔬 Revenue / Loss Simulation</div>
+          <div class="form-group">
+            <label>SKU to Simulate</label>
+            <select id="sim-sku"></select>
+          </div>
+          <div class="form-group">
+            <label>Base Price (₹)</label>
+            <input type="number" id="sim-base-price" value="2500" />
+          </div>
+          <div class="form-group">
+            <label>Initial Stock (units)</label>
+            <input type="number" id="sim-stock" value="500" />
+          </div>
+          <div class="form-group">
+            <label>Cost Price (₹)</label>
+            <input type="number" id="sim-cost" value="1400" />
+          </div>
+          <div class="form-group">
+            <label>Markdown Scenario</label>
+            <select id="sim-scenario">
+              <option value="aggressive">Aggressive (20→40→60%)</option>
+              <option value="moderate" selected>Moderate (10→20→35%)</option>
+              <option value="conservative">Conservative (5→10→20%)</option>
+              <option value="no-markdown">No Markdown (Hold Price)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Demand Elasticity (ε)</label>
+            <input type="number" id="sim-elasticity" value="-1.4" step="0.1" />
+          </div>
+          <button class="btn-primary" style="width:100%;margin-top:12px" onclick="runSimulation()">
+            ▶ Run Simulation
+          </button>
+        </div>
+
+        <div class="sim-output-panel">
+          <div class="sim-kpi-row" id="sim-kpis" style="display:none">
+            <div class="sim-kpi" style="--c:#6366f1">
+              <div class="sim-kpi-label">Total Revenue</div>
+              <div class="sim-kpi-val" id="sim-revenue">—</div>
+            </div>
+            <div class="sim-kpi" style="--c:#10b981">
+              <div class="sim-kpi-label">Total Profit</div>
+              <div class="sim-kpi-val" id="sim-profit">—</div>
+            </div>
+            <div class="sim-kpi" style="--c:#f59e0b">
+              <div class="sim-kpi-label">Units Cleared</div>
+              <div class="sim-kpi-val" id="sim-units">—</div>
+            </div>
+            <div class="sim-kpi" style="--c:#ef4444">
+              <div class="sim-kpi-label">Unsold Loss</div>
+              <div class="sim-kpi-val" id="sim-loss">—</div>
+            </div>
+          </div>
+          <div class="charts-row" style="margin-top:0">
+            <div class="chart-card wide">
+              <div class="chart-title" style="margin-bottom:12px">Revenue vs. Loss by Period</div>
+              <canvas id="simRevenueChart" height="160"></canvas>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title" style="margin-bottom:12px">Scenario Comparison</div>
+              <canvas id="simCompareChart" height="160"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== REPORTING MODULE ===== -->
+    <section class="module" id="module-reporting">
+      <div class="report-filters">
+        <select id="rep-period" onchange="updateReporting()">
+          <option>Last 30 Days</option><option>Last 60 Days</option>
+          <option selected>Last 90 Days</option><option>Last 6 Months</option>
+        </select>
+        <select id="rep-category" onchange="updateReporting()">
+          <option value="">All Categories</option>
+          <option>Apparel</option><option>Electronics</option>
+          <option>Home & Living</option><option>Sports</option><option>Beauty</option>
+        </select>
+        <button class="btn-ghost" onclick="exportReport()">⬇ Export Report</button>
+      </div>
+
+      <div class="kpi-grid" style="margin-bottom:18px">
+        <div class="kpi-card" style="--accent:#6366f1">
+          <div class="kpi-label">Markdown Events</div>
+          <div class="kpi-value" id="rep-events">142</div>
+          <div class="kpi-trend up">↑ 18 vs prev period</div>
+        </div>
+        <div class="kpi-card" style="--accent:#10b981">
+          <div class="kpi-label">Revenue Recovered</div>
+          <div class="kpi-value" id="rep-revenue">₹42.8L</div>
+          <div class="kpi-trend up">↑ 8.4% vs prev</div>
+        </div>
+        <div class="kpi-card" style="--accent:#f59e0b">
+          <div class="kpi-label">Avg Markdown Depth</div>
+          <div class="kpi-value" id="rep-depth">28.6%</div>
+          <div class="kpi-trend down">↓ Optimized down 3.2%</div>
+        </div>
+        <div class="kpi-card" style="--accent:#8b5cf6">
+          <div class="kpi-label">Margin Preservation</div>
+          <div class="kpi-value" id="rep-margin">61.2%</div>
+          <div class="kpi-trend up">↑ 11% vs unoptimized</div>
+        </div>
+      </div>
+
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:12px">Clearance Efficiency Trend</div>
+          <canvas id="clearanceTrendChart" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:12px">Markdown Depth Distribution</div>
+          <canvas id="markdownDepthChart" height="180"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:12px">Revenue by Category</div>
+          <canvas id="revenueCategoryChart" height="180"></canvas>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <span class="chart-title">📋 Markdown Impact Log</span>
+          <span class="badge-pill" id="rep-log-count">0 events</span>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th><th>SKU</th><th>Product</th><th>Category</th>
+              <th>Before Price</th><th>After Price</th><th>Markdown %</th>
+              <th>Units Sold</th><th>Revenue</th><th>Margin Impact</th><th>Efficiency</th>
+            </tr>
+          </thead>
+          <tbody id="report-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="modal-overlay" onclick="closeModal()">
+    <div class="modal" onclick="event.stopPropagation()" id="modal-box">
+      <div class="modal-header">
+        <span id="modal-title">Add New SKU</span>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
